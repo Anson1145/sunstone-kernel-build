@@ -27,10 +27,11 @@ jobs:
           echo "HEAD: $(git log -1 --format='%H %s')"
           grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL)' Makefile
 
-      - name: Fetch SukiSU v3.0.0
+      - name: Fetch SukiSU builtin-new (legacy kernels 3.0~7.2)
         run: |
-          git clone --depth=1 -b v3.0.0 https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
+          git clone --depth=1 -b builtin-new https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
           cd KernelSU && echo "SukiSU HEAD: $(git log -1 --format='%H %s')"
+          ls kernel | head
 
       - name: Integrate KernelSU
         run: |
@@ -52,12 +53,12 @@ jobs:
           cd kernel
           cp ../sunstone_qgki_defconfig arch/arm64/configs/sunstone_qgki_defconfig
           make O=../out $MAKEVARS sunstone_qgki_defconfig 2>&1 | tail -8
-          ./scripts/config --file ../out/.config -e KSU -e KPM -e KSU_MANUAL_SU
+          ./scripts/config --file ../out/.config -e KSU -e KSU_LSM_SECURITY_HOOKS
           ./scripts/config --file ../out/.config -d LOCALVERSION_AUTO
           ./scripts/config --file ../out/.config --set-str LOCALVERSION "-qgki-g3dd36cfe40b3"
           make O=../out $MAKEVARS olddefconfig 2>&1 | tail -8
           echo '=== KEY CONFIGS ==='
-          grep -E '^CONFIG_(KSU|KPM|KSU_MANUAL_SU|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION)=' ../out/.config
+          grep -E '^CONFIG_(KSU|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION)=' ../out/.config
           grep -E '^# CONFIG_(LTO_CLANG|CFI_CLANG|LOCALVERSION_AUTO) is not set' ../out/.config
           echo '=== CC_VERSION ==='
           grep -E '^CONFIG_CC_VERSION_TEXT' ../out/.config
