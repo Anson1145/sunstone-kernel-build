@@ -23,7 +23,7 @@ jobs:
           echo "HEAD: $(git log -1 --format='%H %s')"
           grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL)' Makefile
 
-      - name: Fetch SukiSU v3.0.1
+      - name: Fetch SukiSU v3.0.0
         run: |
           git clone --depth=1 -b v3.0.0 https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
           cd KernelSU && echo "SukiSU HEAD: $(git log -1 --format='%H %s')"
@@ -49,12 +49,14 @@ jobs:
           export ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
           export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
           export LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip AR=llvm-ar
-          make O=../out sunstone_qgki_defconfig
+          make O=../out sunstone_qgki_defconfig 2>&1 | tail -5
           ./scripts/config --file ../out/.config -e KSU -e KPM -e KSU_MANUAL_SU
           ./scripts/config --file ../out/.config -d LOCALVERSION_AUTO
           ./scripts/config --file ../out/.config --set-str LOCALVERSION "-qgki-g3dd36cfe40b3"
-          make O=../out olddefconfig
-          grep -E 'CONFIG_KSU=|CONFIG_KPM=|CONFIG_LOCALVERSION|CONFIG_LTO_CLANG|CONFIG_CFI_CLANG|CONFIG_MODVERSIONS' ../out/.config
+          make O=../out olddefconfig 2>&1 | tail -5
+          echo '=== KEY CONFIGS ==='
+          grep -E '^CONFIG_(KSU|KPM|KSU_MANUAL_SU|MODVERSIONS|LTO_CLANG|CFI_CLANG|THINLTO|LOCALVERSION|KPROBES)=' ../out/.config
+          grep -E '^# CONFIG_(LTO_CLANG|CFI_CLANG|LOCALVERSION_AUTO) is not set' ../out/.config
 
       - name: Build Image
         run: |
@@ -62,8 +64,21 @@ jobs:
           export ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
           export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
           export LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip AR=llvm-ar
-          make O=../out -j$(nproc) Image 2>&1 | tail -60
-          ls -l ../out/arch/arm64/boot/Image
+          set +e
+          make O=../out -j$(nproc) Image > ../build.log 2>&1
+          RC=$?
+          echo "=== BUILD RC=$RC ==="
+          grep -nE 'error:|Error [0-9]|\*\*\*|No such file' ../build.log | head -40
+          echo '=== LAST 80 LINES ==='
+          tail -80 ../build.log
+          exit $RC
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Check built kernel version
         run: |
