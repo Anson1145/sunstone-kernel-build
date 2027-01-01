@@ -3,6 +3,10 @@ name: Build SukiSU kernel for sunstone
 on:
   workflow_dispatch:
 
+env:
+  ARCH: arm64
+  MAKEVARS: "LLVM=1 DISABLE_WRAPPER=1 ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -40,37 +44,35 @@ jobs:
         run: |
           git clone --depth=1 -b 11.0 https://github.com/prorooter007/android_prebuilts_clang_host_linux-x86_clang-6877366.git clang
           echo "$PWD/clang/bin" >> "$GITHUB_PATH"
-          clang --version | head -2
+          "$PWD/clang/bin/clang" --version | head -2
 
       - name: Configure kernel
         run: |
+          export PATH="$PWD/clang/bin:$PATH"
           cd kernel
           cp ../sunstone_qgki_defconfig arch/arm64/configs/sunstone_qgki_defconfig
-          export ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
-          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip AR=llvm-ar
-          make O=../out sunstone_qgki_defconfig 2>&1 | tail -5
+          make O=../out $MAKEVARS sunstone_qgki_defconfig 2>&1 | tail -8
           ./scripts/config --file ../out/.config -e KSU -e KPM -e KSU_MANUAL_SU
           ./scripts/config --file ../out/.config -d LOCALVERSION_AUTO
           ./scripts/config --file ../out/.config --set-str LOCALVERSION "-qgki-g3dd36cfe40b3"
-          make O=../out olddefconfig 2>&1 | tail -5
+          make O=../out $MAKEVARS olddefconfig 2>&1 | tail -8
           echo '=== KEY CONFIGS ==='
-          grep -E '^CONFIG_(KSU|KPM|KSU_MANUAL_SU|MODVERSIONS|LTO_CLANG|CFI_CLANG|THINLTO|LOCALVERSION|KPROBES)=' ../out/.config
+          grep -E '^CONFIG_(KSU|KPM|KSU_MANUAL_SU|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION)=' ../out/.config
           grep -E '^# CONFIG_(LTO_CLANG|CFI_CLANG|LOCALVERSION_AUTO) is not set' ../out/.config
+          echo '=== CC_VERSION ==='
+          grep -E '^CONFIG_CC_VERSION_TEXT' ../out/.config
 
       - name: Build Image
         run: |
+          export PATH="$PWD/clang/bin:$PATH"
           cd kernel
-          export ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
-          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          export LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip AR=llvm-ar
           set +e
-          make O=../out -j$(nproc) Image > ../build.log 2>&1
+          make O=../out -j$(nproc) $MAKEVARS Image > ../build.log 2>&1
           RC=$?
           echo "=== BUILD RC=$RC ==="
-          grep -nE 'error:|Error [0-9]|\*\*\*|No such file' ../build.log | head -40
-          echo '=== LAST 80 LINES ==='
-          tail -80 ../build.log
+          grep -nE 'error:|Error [0-9]|\*\*\*|No such file' ../build.log | head -60
+          echo '=== LAST 60 LINES ==='
+          tail -60 ../build.log
           exit $RC
 
       - name: Upload build log
