@@ -27,6 +27,20 @@ jobs:
           echo "HEAD: $(git log -1 --format='%H %s')"
           grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL)' Makefile
 
+      - name: Fetch display techpack from redwood-s-oss (holi)
+        run: |
+          git clone --depth=1 --filter=blob:none --sparse -b redwood-s-oss https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git disp
+          cd disp
+          git sparse-checkout set techpack/display
+          ls techpack/display | head
+          ls techpack/display/config | grep -i holi
+
+      - name: Install display techpack into sunstone tree
+        run: |
+          cp -r disp/techpack/display kernel/techpack/display
+          ls kernel/techpack/display | head
+          grep -n 'ARCH_HOLI' kernel/techpack/display/Makefile
+
       - name: Fetch SukiSU builtin-new (legacy kernels 3.0~7.2)
         run: |
           git clone --depth=1 -b builtin-new https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
@@ -58,7 +72,7 @@ jobs:
           ./scripts/config --file ../out/.config --set-str LOCALVERSION "-qgki-g3dd36cfe40b3"
           make O=../out $MAKEVARS olddefconfig 2>&1 | tail -8
           echo '=== KEY CONFIGS ==='
-          grep -E '^CONFIG_(KSU|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION)=' ../out/.config
+          grep -E '^CONFIG_(KSU|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION|DRM_MSM|DRM_MSM_SDE|DRM_MSM_DSI|ARCH_HOLI|DISPLAY_BUILD)=' ../out/.config
           grep -E '^# CONFIG_(LTO_CLANG|CFI_CLANG|LOCALVERSION_AUTO) is not set' ../out/.config
           echo '=== CC_VERSION ==='
           grep -E '^CONFIG_CC_VERSION_TEXT' ../out/.config
