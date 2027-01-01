@@ -38,7 +38,8 @@ jobs:
       - name: Install display techpack into sunstone tree
         run: |
           cp -r disp/techpack/display kernel/techpack/display
-          cp disp/include/drm/drm_dsc.h kernel/include/drm/drm_dsc.h
+          cp disp/include/drm/mi_disp_notifier.h kernel/include/drm/
+          cp disp/include/drm/drm_dsc.h kernel/include/drm/
           ls kernel/techpack/display | head
           grep -n 'ARCH_HOLI' kernel/techpack/display/Makefile
 
