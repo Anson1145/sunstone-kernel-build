@@ -1,0 +1,110 @@
+name: Build SukiSU kernel for sunstone
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu libssl-dev libelf-dev bc bison flex cpio zip unzip
+
+      - name: Fetch Xiaomi kernel source (sunstone-u-oss 5.4.289)
+        run: |
+          git clone --depth=1 -b sunstone-u-oss https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel
+          cd kernel
+          echo "HEAD: $(git log -1 --format='%H %s')"
+          grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL)' Makefile
+
+      - name: Fetch SukiSU v3.0.1
+        run: |
+          git clone --depth=1 -b v3.0.1 https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
+          cd KernelSU && echo "SukiSU HEAD: $(git log -1 --format='%H %s')"
+
+      - name: Integrate KernelSU
+        run: |
+          cd kernel
+          ln -sfn "$PWD/../KernelSU/kernel" drivers/kernelsu
+          grep -q 'kernelsu/' drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
+          grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+          tail -3 drivers/Makefile
+
+      - name: Fetch clang r383902b1
+        run: |
+          git clone --depth=1 -b 11.0 https://github.com/prorooter007/android_prebuilts_clang_host_linux-x86_clang-6877366.git clang
+          echo "$PWD/clang/bin" >> "$GITHUB_PATH"
+          clang --version | head -2
+
+      - name: Configure kernel
+        run: |
+          cd kernel
+          cp ../sunstone_qgki_defconfig arch/arm64/configs/sunstone_qgki_defconfig
+          export ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip AR=llvm-ar
+          make O=../out sunstone_qgki_defconfig
+          ./scripts/config --file ../out/.config -e KSU -e KPM -e KSU_MANUAL_SU
+          ./scripts/config --file ../out/.config -d LOCALVERSION_AUTO
+          ./scripts/config --file ../out/.config --set-str LOCALVERSION "-qgki-g3dd36cfe40b3"
+          make O=../out olddefconfig
+          grep -E 'CONFIG_KSU=|CONFIG_KPM=|CONFIG_LOCALVERSION|CONFIG_LTO_CLANG|CONFIG_CFI_CLANG|CONFIG_MODVERSIONS' ../out/.config
+
+      - name: Build Image
+        run: |
+          cd kernel
+          export ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip AR=llvm-ar
+          make O=../out -j$(nproc) Image 2>&1 | tail -60
+          ls -l ../out/arch/arm64/boot/Image
+
+      - name: Check built kernel version
+        run: |
+          strings out/arch/arm64/boot/Image | grep -m1 '^Linux version' || true
+          cat out/include/config/kernel.release 2>/dev/null || true
+
+      - name: Build AnyKernel3 zip
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3
+          rm -rf ak3/.git ak3/Image ak3/dtbo.img
+          cp out/arch/arm64/boot/Image ak3/Image
+          printf '%s\n' \
+            '### AnyKernel3 Ramdisk Mod Script' \
+            'properties() { '\'' '\
+            'kernel.string=SukiSU sunstone 5.4.289' \
+            'do.devicecheck=0' \
+            'do.cleanup=1' \
+            'device.name1=sunstone' \
+            'device.name2=stone' \
+            'device.name3=moonstone' \
+            'device.name4=gemstone' \
+            ' '\''; } # end properties' \
+            '' \
+            'BLOCK=boot;' \
+            'IS_SLOT_DEVICE=auto;' \
+            'NO_BLOCK_DISPLAY=0;' \
+            'RAMDISK_COMPRESSION=auto;' \
+            '' \
+            '. tools/ak3-core.sh;' \
+            '' \
+            'split_boot;' \
+            'flash_boot;' \
+            '## end boot install' > ak3/anykernel.sh
+          cd ak3 && zip -r9 ../sunstone-sukisu-5.4.289-AnyKernel3.zip . -x '.git/*'
+          ls -l ../sunstone-sukisu-5.4.289-AnyKernel3.zip
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunstone-sukisu-kernel
+          path: |
+            out/arch/arm64/boot/Image
+            sunstone-sukisu-5.4.289-AnyKernel3.zip
+            out/System.map
