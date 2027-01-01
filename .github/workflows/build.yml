@@ -31,13 +31,14 @@ jobs:
         run: |
           git clone --depth=1 --filter=blob:none --sparse -b redwood-s-oss https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git disp
           cd disp
-          git sparse-checkout set techpack/display
+          git sparse-checkout set techpack/display include/drm
           ls techpack/display | head
           ls techpack/display/config | grep -i holi
 
       - name: Install display techpack into sunstone tree
         run: |
           cp -r disp/techpack/display kernel/techpack/display
+          cp disp/include/drm/drm_dsc.h kernel/include/drm/drm_dsc.h
           ls kernel/techpack/display | head
           grep -n 'ARCH_HOLI' kernel/techpack/display/Makefile
 
