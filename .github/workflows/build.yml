@@ -75,6 +75,13 @@ jobs:
           ls kernel/techpack/dataipa
           ls kernel/techpack/dataipa/drivers/platform/msm/ipa/ipa_v3 | head
 
+      - name: Add mievent compat stubs (vendor audio modules need cdev_tevent_*)
+        run: |
+          cp mievent_compat.c kernel/drivers/
+          grep -q mievent_compat kernel/drivers/Makefile || printf '\nobj-y += mievent_compat.o\n' >> kernel/drivers/Makefile
+          tail -3 kernel/drivers/Makefile
+          grep -c cdev_tevent kernel/drivers/mievent_compat.c
+
       - name: Fetch clang r383902b1
         run: |
           git clone --depth=1 -b 11.0 https://github.com/prorooter007/android_prebuilts_clang_host_linux-x86_clang-6877366.git clang
@@ -87,12 +94,12 @@ jobs:
           cd kernel
           cp ../sunstone_qgki_defconfig arch/arm64/configs/sunstone_qgki_defconfig
           make O=../out $MAKEVARS sunstone_qgki_defconfig 2>&1 | tail -8
-          ./scripts/config --file ../out/.config -e KSU -e KSU_LSM_SECURITY_HOOKS
+          ./scripts/config --file ../out/.config -e KSU -e KSU_LSM_SECURITY_HOOKS -e KSU_HACK_ARM64_BRANCH_LINK
           ./scripts/config --file ../out/.config -d LOCALVERSION_AUTO
           ./scripts/config --file ../out/.config --set-str LOCALVERSION "-qgki-g3dd36cfe40b3"
           make O=../out $MAKEVARS olddefconfig 2>&1 | tail -8
           echo '=== KEY CONFIGS ==='
-          grep -E '^CONFIG_(KSU|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION|DRM_MSM|DRM_MSM_SDE|DRM_MSM_DSI|ARCH_HOLI|DISPLAY_BUILD)=' ../out/.config
+          grep -E '^CONFIG_(KSU|KSU_HACK_ARM64_BRANCH_LINK|KSU_LSM_SECURITY_HOOKS|MODVERSIONS|LTO|LTO_CLANG|THINLTO|CFI_CLANG|CFI_CLANG_SHADOW|KPROBES|CC_IS_CLANG|CLANG_VERSION|LD_IS_LLD|LOCALVERSION|DRM_MSM|DRM_MSM_SDE|DRM_MSM_DSI|ARCH_HOLI|DISPLAY_BUILD)=' ../out/.config
           grep -E '^# CONFIG_(LTO_CLANG|CFI_CLANG|LOCALVERSION_AUTO) is not set' ../out/.config
           echo '=== CC_VERSION ==='
           grep -E '^CONFIG_CC_VERSION_TEXT' ../out/.config
