@@ -42,6 +42,12 @@ jobs:
           cp disp/include/drm/drm_dsc.h kernel/include/drm/
           ls kernel/techpack/display | head
           grep -n 'ARCH_HOLI' kernel/techpack/display/Makefile
+      - name: Add dsi_display compat bridge (missing sunstone display symbols)
+        run: |
+          cp dsi_display_compat.c kernel/techpack/display/msm/dsi/
+          grep -q dsi_display_compat kernel/techpack/display/msm/Makefile || printf 'msm_drm-$(CONFIG_DRM_MSM_DSI) += dsi/dsi_display_compat.o\n' >> kernel/techpack/display/msm/Makefile
+          grep -n dsi_display_compat kernel/techpack/display/msm/Makefile
+
 
       - name: Fetch SukiSU builtin-new (legacy kernels 3.0~7.2)
         run: |
