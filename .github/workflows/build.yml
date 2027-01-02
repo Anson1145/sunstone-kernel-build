@@ -63,6 +63,18 @@ jobs:
           grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
           tail -3 drivers/Makefile
 
+      - name: Fetch dataipa techpack from moonstone (holi)
+        run: |
+          git clone --depth=1 https://github.com/fredslbn/moonstone.git moons
+          ls moons/techpack/dataipa | head
+          grep -n 'ARCH_HOLI' moons/techpack/dataipa/drivers/platform/msm/Makefile | head
+
+      - name: Install dataipa techpack into sunstone tree
+        run: |
+          cp -r moons/techpack/dataipa kernel/techpack/dataipa
+          ls kernel/techpack/dataipa
+          ls kernel/techpack/dataipa/drivers/platform/msm/ipa/ipa_v3 | head
+
       - name: Fetch clang r383902b1
         run: |
           git clone --depth=1 -b 11.0 https://github.com/prorooter007/android_prebuilts_clang_host_linux-x86_clang-6877366.git clang
