@@ -18,6 +18,7 @@
 #include <linux/errno.h>
 #include <linux/notifier.h>
 #include <linux/export.h>
+#include <linux/module.h>
 
 #include <drm/drm_connector.h>
 #include <drm/drm_notifier.h>
